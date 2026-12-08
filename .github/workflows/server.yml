@@ -1,0 +1,38 @@
+name: SOHAN Turbo Cloud Server
+on:
+  workflow_dispatch:
+    inputs:
+      ntfy_topic:
+        description: 'Ntfy Sync Channel'
+        required: false
+        default: 'sohan_turbo_max_v8_live'
+      duration_min:
+        description: 'Session Minutes'
+        required: false
+        default: '180'
+
+jobs:
+  cloud-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run SOHAN 16GB Gigabit Cloud Engine
+        env:
+          NTFY_TOPIC: ${{ github.event.inputs.ntfy_topic || 'sohan_turbo_max_v8_live' }}
+          PORT: '8080'
+        run: |
+          set -e
+          sudo mkdir -p /home/user/CloudVault /home/user/sohan_engine/bin /home/user/sohan_engine/chrome_profile ~/.fonts
+          sudo chown -R $(whoami) /home/user
+          curl -fsSL https://github.com/googlefonts/noto-fonts/raw/main/hinted/ttf/NotoSansBengali/NotoSansBengali-Regular.ttf -o ~/.fonts/NotoSansBengali-Regular.ttf || true
+          fc-cache -f ~/.fonts >/dev/null 2>&1 || true
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /home/user/sohan_engine/bin/cloudflared
+          chmod +x /home/user/sohan_engine/bin/cloudflared
+          curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o /home/user/sohan_engine/bin/yt-dlp || true
+          chmod +x /home/user/sohan_engine/bin/yt-dlp || true
+          mkdir -p build_cls
+          javac -encoding UTF-8 -d build_cls src/CloudChromeController.java src/SohanCloudEngine.java
+          jar --create --file /home/user/sohan_engine/SohanCloudEngine.jar --main-class SohanCloudEngine -C build_cls .
+          MAX_SEC=$(( (${{ github.event.inputs.duration_min || '180' }}) * 60 ))
+          timeout "$MAX_SEC" java -Xms256m -Xmx2048m -XX:+UseG1GC -Dfile.encoding=UTF-8 -jar /home/user/sohan_engine/SohanCloudEngine.jar || true
